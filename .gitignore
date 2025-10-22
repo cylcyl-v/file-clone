@@ -1,0 +1,12 @@
+outputs/
+logs/
+docs/
+env
+*.pyc
+__pycache__
+data_preprocess
+__pycache__
+my_scripts
+*.pth
+*.egg-info/
+*.log

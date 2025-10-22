@@ -1,0 +1,166 @@
+seed: 44
+lr: 1e-4
+initial_lr: 1e-8
+warmup_steps: 1000
+weight_decay: 1e-4
+dtype: 'bf16'
+enable_tb: true
+enable_ema: False
+total_steps: 10000000
+resume: True
+save_step: 2000
+resume_ckpt: /pfs/mgq/github/UnifyDiT/outputs/ckpts/train_qwendit_unify_formal_img_mix_8B_stage1_ropeinterleave_rerun3_ct/0000026000 #-1表示最后一个，其余表示对应checkpoint
+max_grad_norm: 1.0
+log_interval: 10
+gradient_accumulate_steps: 1
+model_type: UnifyQwenModel
+oss_dir: "/pfs/mgq/github/UnifyDiT/outputs/"   # cache 的缓存路径
+pfs_dir: "/pfs/mgq/github/UnifyDiT/outputs/"   # cache 的缓存路径，目前没有区分pfs和oss
+find_unused_parameters: False
+llm_ckpt_path: "/pfs/mgq/shared_ckpts/Qwen/Qwen3-8B/state_dict.pth"  # Qwen3-8B-Instruct
+enable_fsdp: True  # 是否启用fsdp，需要配合dist中的sharding_strategy使用
+print_dp: True  # 是否打印datapipe中的报错信息，配合debug使用
+
+
+flow_matching:
+  policy: 'linear'
+  timeshift: 1.0
+
+vae:
+  model_type: "SemanticWan2p2VAE"
+  vae_pth: '/pfs/mgq/github/UnifyVae/outputs/ckpts/wanxt_muon_freezevae_formal_continue_vitonly/490000.pth'
+
+text_encoder:
+  max_t2i_len: 384
+  max_vqa_len: 512
+  max_txt_len: 1024
+  local_file_only: True
+  enable_prompt_template: True
+  apd_vis_id_after_text: False
+  add_loss_on_question: False
+
+model:
+  attention_bias: false
+  attention_dropout: 0.0
+  bos_token_id: 151643
+  eos_token_id: 151645
+  head_dim: 128
+  hidden_act: silu
+  hidden_size: 4096
+  initializer_range: 0.02
+  intermediate_size: 12288
+  max_position_embeddings: 40960
+  max_window_layers: 36
+  num_attention_heads: 32
+  num_hidden_layers: 36
+  num_key_value_heads: 8
+  rms_norm_eps: 1e-06
+  rope_scaling: null
+  rope_theta: 1000000
+  rope_channel_split: [16, 24, 24]
+  sliding_window: null
+  tie_word_embeddings: false
+  torch_dtype: bfloat16
+  transformers_version: 4.51.0
+  use_cache: true
+  vocab_size: 151936
+  in_channels: 48
+  out_channels: 48
+  attention_type: "torch"
+  patch_size: 1
+  with_t_inject: False  # rotation-timestep-injection
+  timeembed: True    # addable-timestep-injection
+  freeze_gen: False 
+  freeze_llm: True
+  with_gate_attn: False  # qwen3-next中提到的gated-attn
+  with_rope_interleave: True   # qwen3vl中提到的rope interleave
+  selective_layers: [] # 哪些dit层不和llm层交互做mot，默认全部链接
+
+
+datapipe: # s3:// 开头，代表数据保存在oss上， pfs上的数据使用绝对路径
+  img_urls: [
+              's3://multimodal2025-processed/pack_final/image_pack/batch_1_no_dedup_20250930_123000',
+              's3://multimodal2025-processed/pack_final/image_pack/batch_3_no_dedup_no_qrcode_20251009_210000',
+              's3://multimodal2025-processed/pack_final/image_pack/batch_3_no_dedup_no_qrcode_20251010_210000'
+            ]
+  img_vqa_urls: [
+                  's3://multimodal2025-processed/pack_final/image_pack/batch_1_no_dedup_20250930_123000',
+                  's3://multimodal2025-processed/pack_final/image_pack/batch_3_no_dedup_no_qrcode_20251009_210000',
+                  's3://multimodal2025-processed/pack_final/image_pack/batch_3_no_dedup_no_qrcode_20251010_210000',
+                  's3://jea-understanding-processed/tar/llava_recap_cc12m/train',
+                  's3://jea-understanding-processed/tar/internvl_sab1b_caption/singl_image_en/train',
+                  's3://jea-understanding-processed/tar/internvl_sab1b_caption/singl_image_zh/train',
+                  's3://jea-understanding-processed/tar/TextCaps',
+                  's3://jea-understanding-processed/tar/sharegpt4v_pt',
+                  # 's3://jea-understanding-processed/tar/llava_next/train',
+                  # 's3://jea-understanding-processed/tar/llava_ov/train',
+                  # 's3://jea-understanding-processed/tar/OCR_VQA',
+                  # 's3://jea-understanding-processed/tar/TextVQA/train/',
+                  # 's3://jea-understanding-processed/tar/ChartQA/train',
+                  # 's3://jea-understanding-processed/tar/RefChartQA/train',
+                  # 's3://jea-understanding-processed/tar/ChartGalaxy',
+                  # 's3://jea-understanding-processed/tar/Chart2Code/',
+                  # 's3://jea-understanding-processed/tar/NovaChartV1/',
+                  # 's3://jea-understanding-processed/tar/SciGraphQA/SciGraphQA-295K-train/',
+                  # 's3://jea-understanding-processed/tar/Mini_o3_Coldstart', # 多图
+                  # 's3://jea-understanding-processed/tar/MMC',
+                  # 's3://jea-understanding-processed/tar/Pubtables1m/train/',
+                  # 's3://jea-understanding-processed/tar/TableBank',
+                  # 's3://jea-understanding-processed/tar/VisualMRC',
+                  # 's3://jea-understanding-processed/tar/ScienceQA/ScienceQA', # 多图
+                  # 's3://jea-understanding-processed/tar/Wiki_qa',  # 文本
+                  # 's3://jea-understanding-processed/tar/TableInstuct',  # 文本
+                  # 's3://jea-understanding-processed/tar/Ui_Vision',
+                  # 's3://jea-understanding-processed/tar/CAGUI',  # 带有像素框的
+                  # 's3://jea-understanding-processed/tar/DeepEyes_Datasets_47k',  # tool call
+                  # 's3://jea-understanding-processed/tar/DeepEyes_train_4K', 
+                  # 's3://jea-understanding-processed/tar/Infinity_Doc_55K', ## 文档类，但是读取有些问题
+                  # 's3://jea-understanding-processed/tar/VisualProbe_Easy',
+                  # 's3://jea-understanding-processed/tar/VisualProbe_Medium',
+                  # 's3://jea-understanding-processed/tar/VisualProbe_Hard',
+                  # 's3://jea-understanding-processed/tar/TinyChartData', 
+                  # 's3://jea-understanding-processed/tar/ScreenSpot',
+                  # 's3://jea-understanding-processed/tar/ImageNet3D',  ## 数据源是imagenet
+                  # 's3://jea-understanding-processed/tar/Spatial457',  ## 合成数据
+                  # 's3://jea-understanding-processed/tar/LLaVA_3D', ## 多图
+                  # 's3://jea-understanding-processed/tar/All_Angles_Bench', ## 多图
+                  # 's3://jea-understanding-processed/tar/OS_Genesis_mobile_data', # agent action
+                  # 's3://jea-understanding-processed/tar/VisualProbe_train', #
+                  # 's3://jea-understanding-processed/tar/OmniAlign_V',
+                  # 's3://jea-understanding-processed/tar/SpatialReasoner_Basic3D_QA'
+                ]
+  # txt_urls: [
+  #             # 's3://jea-image/multimodal_und/llm_data/post_train',
+  #             's3://multimodal2025/users/wangbo/text_sft_data/train_3.5M_CN',
+  #             's3://multimodal2025/users/wangbo/text_sft_data/tulu-3-sft-olmo-2-mixture-0225'
+  #           ]
+  batch_sizes: 
+    img_len_1_h_256_w_256: 12
+    img_len_1_h_288_w_224: 12
+    img_len_1_h_224_w_288: 12
+    img_len_1_h_320_w_192: 12
+    img_len_1_h_192_w_320: 12
+    img_vqa_len_1_h_256_w_256: 6
+    img_vqa_len_1_h_288_w_224: 6
+    img_vqa_len_1_h_224_w_288: 6
+    img_vqa_len_1_h_320_w_192: 6
+    img_vqa_len_1_h_192_w_320: 6
+    txt: 10
+  num_workers: 8
+  override: False  # 是否覆盖之前的数据tar包缓存，需要更新数据的时候，在开发机上执行过之后再启动实验
+  sampleshuffle: 1000
+  shardshuffle: 100
+  img_aspect_size: [[256, 256], [288, 224], [224, 288], [320, 192], [192, 320]]
+  ratios: [0.9, 0.1]  # 数据sample配比，sum=1, img:img_vqa = 9:1
+  drop_label_ratio: 0.1  # 生成任务中的txt 随机drop的比例
+  cache_dir: "/pfs/mgq/results/url_cache"
+  endpoint_url: "http://s3.bj.bcebos.com"
+
+loss:
+  lm_loss_weight: 0.1
+  fm_loss_weight: 1.0
+
+dist:
+  num_shard: 4
+  sharding_strategy: 'HYBRID_SHARD'
+  enable_checkpointing: False

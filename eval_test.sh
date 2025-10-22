@@ -1,0 +1,1 @@
+/pfs/lichenyi/miniconda3/envs/unified/bin/torchrun --master_port=12010 --nproc-per-node=2 run.py --data MME --model Bagel-7B
