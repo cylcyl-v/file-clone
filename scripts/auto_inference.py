@@ -11,23 +11,25 @@ from watchdog.observers.polling import PollingObserver  # 轮询观察者
 
 # ======= 配置 =======
 # EXP = "train_qwendit_unify_stage1"
-EXP = "train_qwendit_unify_interleave_stage1p5"
+# EXP = "train_qwendit_unify_interleave_stage1p5"
+# EXP = "train_qwendit_unify_interleave_debug_purevqa"
+EXP = "train_qwendit_unify_interleave_debug_vqa"
 CKPT_DIR = Path("/pfs/mgq/github/UnifyDiT/outputs/ckpts/" + EXP)   # 监控的 ckpt 根目录
 CKPT_SUFFIX = ".pth"
 CFG_FILE = Path("/pfs/lichenyi/station/VLMEval/config/unify_8b_generation.json")
-UND_CFG_FILE = Path("/pfs/lichenyi/station/VLMEval/config/unify_8b_understand.json")
+UND_CFG_FILE = Path("/pfs/lichenyi/station/VLMEval/config/unify_8b_understand_1.json")
 LOG_DIR = Path("logs/" + EXP)
 GENEVAL_BASE="/pfs/lichenyi/station/VLMEval/outputs/geneval/UnifyModelEval"
 
-STARTUP_LIMIT = 1  # 启动时只评测最新 N 个迭代；0 表示不评历史
+STARTUP_LIMIT = 4  # 启动时只评测最新 N 个迭代；0 表示不评历史
 
 # 文件/目录稳定性检测
 STABLE_CHECK_INTERVAL = 0.5  # s
 STABLE_CHECK_ROUNDS = 4      # 连续多少次不变视为稳定（目录会统计 shard 数量+总大小+最新 mtime）
 
 # 运行参数
-MASTER_PORT = 12010
-NPROC = 8
+MASTER_PORT = 12080
+NPROC = 4
 PASS_ITER = True  # 是否把迭代号传给 run.py（--ckpt-iter）
 
 LOG_DIR.mkdir(parents=True, exist_ok=True)
@@ -225,7 +227,7 @@ def run_eval_for(target: Path):
         PAD = f"{it:010d}"
         IMAGE_ROOT_PATH=f"/pfs/lichenyi/station/VLMEval/outputs/dpg/UnifyModelEval/{EXP}/{PAD}/generation"
         IMAGE_ROOT=f"/pfs/lichenyi/station/VLMEval/outputs/dpg/UnifyModelEval/{EXP}/{PAD}/outputs.txt"
-        if it % 4000 == 0 or it == 2000 or it == 6000:
+        if False:
             # 生成（generation）评测
             cmd = [
                 "/pfs/lichenyi/miniconda3/envs/unified/bin/torchrun",
@@ -265,7 +267,7 @@ def run_eval_for(target: Path):
 
             ret1_3 = tee_subprocess(cmd3, log_fp, prefix=f"GEN@{it}")
         
-        if it % 6000 == 0 or it == 4000 :
+        if True :
             # 理解（understand）评测
             cmd3 = [
                 "/pfs/lichenyi/miniconda3/envs/unified/bin/torchrun",
@@ -274,6 +276,7 @@ def run_eval_for(target: Path):
                 "run.py",
                 "--config", str(UND_CFG_FILE),
                 "--ckpt-dir", str(CKPT_DIR),
+                "--reuse",
                 *iter_arg
             ]
             ret2 = tee_subprocess(cmd3, log_fp, prefix=f"UND@{it}")

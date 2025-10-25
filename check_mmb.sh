@@ -1,0 +1,1 @@
+python /pfs/lichenyi/station/VLMEval/chek_mmb.py --input_file /pfs/lichenyi/station/VLMEval/outputs/mmbench_dev_en/UnifyModelEval/train_qwendit_unify_interleave_debug_vqa/0000008000/UnifyModelEval_MMBench_DEV_EN.xlsx --output_jsonl /pfs/lichenyi/station/VLMEval/UnifyModelEval_MMBench_DEV_EN_8000.jsonl

@@ -202,6 +202,9 @@ def infer_data_job(
     model = infer_data(
         model=model, work_dir=work_dir, model_name=model_name, dataset=dataset,
         out_file=out_file, verbose=verbose, api_nproc=api_nproc, use_vllm=use_vllm)
+    
+    if world_size > 1:
+        dist.barrier()
 
     if flag == "gen":
         if world_size > 1:

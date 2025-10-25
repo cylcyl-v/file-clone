@@ -3,6 +3,50 @@ from ..utils import *
 from .image_base import ImageBaseDataset
 from .utils import build_judge, DEBUG_MESSAGE
 
+class SimpleChatJudge:
+    """
+    兼容 OpenAI Chat Completions 的同步判分器适配器。
+    - 读取环境变量 OPENAI_API_KEY / OPENAI_API_BASE（与您下方脚本一致）
+    - 提供 working() 与 chat()/ask() 接口，尽量贴近 build_judge 返回对象的用法
+    """
+    def __init__(self, model: str, api_url: str | None = None, api_key: str | None = None, timeout: int = 120):
+        self.model = model or "gpt-4o"
+        self.api_url = (api_url or os.environ.get("OPENAI_API_BASE")
+                        or "https://api.openai.com/v1/chat/completions")
+        self.api_key = api_key or os.environ.get("OPENAI_API_KEY", "")
+        self.timeout = timeout
+
+        self.headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": "application/json",
+        }
+
+    def working(self) -> bool:
+        return bool(self.api_key) and bool(self.api_url)
+
+    def chat(self, messages: list[dict], **kwargs) -> str:
+        """与 OpenAI Chat Completions 对齐的调用；返回文本 content。"""
+        payload = {
+            "model": self.model,
+            "messages": messages,
+            "stream": False,
+            "temperature": 0.0,
+            "max_tokens": kwargs.pop("max_tokens", 512),
+            **kwargs,
+        }
+        resp = requests.post(self.api_url, headers=self.headers, json=payload, timeout=self.timeout)
+        resp.raise_for_status()
+        data = resp.json()
+        return data["choices"][0]["message"]["content"]
+
+    # 有些评测工具只传字符串 prompt，这里做个兜底
+    def ask(self, prompt: str, **kwargs) -> str:
+        return self.chat([{"role": "system", "content": kwargs.pop("system", "You are a helpful judge.")},
+                          {"role": "user", "content": prompt}], **kwargs)
+
+# 兼容原有 gpt_key_set() 逻辑（如果你项目里已有同名函数，可略过）
+def gpt_key_set() -> bool:
+    return bool(os.environ.get("OPENAI_API_KEY", ""))
 
 class ImageYORNDataset(ImageBaseDataset):
 

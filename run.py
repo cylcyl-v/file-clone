@@ -190,7 +190,7 @@ You can launch the evaluation by setting either --data and --model or --config.
     # Infer + Eval or Infer Only
     parser.add_argument('--mode', type=str, default='all', choices=['all', 'infer'])
     # API Kwargs, Apply to API VLMs and Judge API LLMs
-    parser.add_argument('--api-nproc', type=int, default=4, help='Parallel API calling')
+    parser.add_argument('--api-nproc', type=int, default=2, help='Parallel API calling')
     parser.add_argument('--retry', type=int, default=None, help='retry numbers for API VLMs')
     parser.add_argument('--judge-args', type=str, default=None, help='Judge arguments in JSON format')
     # Explicitly Set the Judge Model
@@ -465,6 +465,7 @@ def main():
 
                 # Only RANK 0 handles the evaluation part
                 if RANK == 0:
+                    print(dataset_name)
                     # Prepare Submission Files for MMMU_TEST AND MMT-Bench_ALL
                     if dataset_name in ['MMMU_TEST']:
                         result_json = MMMU_result_transfer(result_file)
@@ -508,33 +509,34 @@ def main():
                     if eval_proxy is not None:
                         proxy_set(eval_proxy)
                     # Perform the Evaluation
-                    # eval_results = dataset.evaluate(result_file, **judge_kwargs)
-                    # # Display Evaluation Results in Terminal
-                    # if eval_results is not None:
-                    #     assert isinstance(eval_results, dict) or isinstance(eval_results, pd.DataFrame)
-                    #     logger.info(f'The evaluation of model {model_name} x dataset {dataset_name} has finished! ')
-                    #     logger.info('Evaluation Results:')
-                    #     if isinstance(eval_results, dict):
-                    #         logger.info('\n' + json.dumps(eval_results, indent=4))
-                    #     elif isinstance(eval_results, pd.DataFrame):
-                    #         if len(eval_results) < len(eval_results.columns):
-                    #             eval_results = eval_results.T
-                    #         logger.info('\n' + tabulate(eval_results))
+                    print(result_file)
+                    eval_results = dataset.evaluate(result_file, **judge_kwargs)
+                    # Display Evaluation Results in Terminal
+                    if eval_results is not None:
+                        assert isinstance(eval_results, dict) or isinstance(eval_results, pd.DataFrame)
+                        logger.info(f'The evaluation of model {model_name} x dataset {dataset_name} has finished! ')
+                        logger.info('Evaluation Results:')
+                        if isinstance(eval_results, dict):
+                            logger.info('\n' + json.dumps(eval_results, indent=4))
+                        elif isinstance(eval_results, pd.DataFrame):
+                            if len(eval_results) < len(eval_results.columns):
+                                eval_results = eval_results.T
+                            logger.info('\n' + tabulate(eval_results))
 
-                    # # Restore the proxy
-                    # if eval_proxy is not None:
-                    #     proxy_set(old_proxy)
+                    # Restore the proxy
+                    if eval_proxy is not None:
+                        proxy_set(old_proxy)
 
-                    # # Create the symbolic links for the prediction files
-                    # files = os.listdir(pred_root)
-                    # files = [x for x in files if (f'{model_name}_{dataset_name}' in x or "status.json" in x)]
-                    # for f in files:
-                    #     cwd = os.getcwd()
-                    #     file_addr = osp.join(cwd, pred_root, f)
-                    #     link_addr = osp.join(cwd, pred_root_meta, f)
-                    #     if osp.exists(link_addr) or osp.islink(link_addr):
-                    #         os.remove(link_addr)
-                    #     os.symlink(file_addr, link_addr)
+                    # Create the symbolic links for the prediction files
+                    files = os.listdir(pred_root)
+                    files = [x for x in files if (f'{model_name}_{dataset_name}' in x or "status.json" in x)]
+                    for f in files:
+                        cwd = os.getcwd()
+                        file_addr = osp.join(cwd, pred_root, f)
+                        link_addr = osp.join(cwd, pred_root_meta, f)
+                        if osp.exists(link_addr) or osp.islink(link_addr):
+                            os.remove(link_addr)
+                        os.symlink(file_addr, link_addr)
 
             except Exception as e:
                 logger.exception(f'Model {model_name} x Dataset {dataset_name} combination failed: {e}, '

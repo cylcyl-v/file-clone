@@ -9,6 +9,103 @@ from ..smp import *
 import pandas as pd
 from tqdm import tqdm
 
+class SimpleChatJudge:
+    """
+    极简同步判分器，兼容 OpenAI Chat Completions。
+    - 读取 OPENAI_API_KEY / OPENAI_API_BASE（与外部脚本一致）
+    - .working() / .chat(messages) / .ask(prompt) 三接口
+    """
+    def __init__(self, model: str, api_url: str | None = None, api_key: str | None = None, timeout: int = 120):
+        self.model = model or "gpt-4o"
+        # 允许既支持“基地址”，也支持“完整 chat/completions 路径”
+        base = api_url or os.environ.get("OPENAI_API_BASE") or "https://api.openai.com/v1/chat/completions"
+        if not base.rstrip("/").endswith("/chat/completions"):
+            base = base.rstrip("/") + "/chat/completions"
+        self.api_url = base
+        self.api_key = api_key or os.environ.get("OPENAI_API_KEY", "")
+        self.timeout = timeout
+        self.headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": "application/json",
+        }
+
+    def working(self) -> bool:
+        return bool(self.api_key) and bool(self.api_url)
+
+    def chat(self, messages: list[dict], **kwargs) -> str:
+        payload = {
+            "model": self.model,
+            "messages": messages,
+            "stream": False,
+            "temperature": 0.0,
+            "max_tokens": kwargs.pop("max_tokens", 512),
+            **kwargs,
+        }
+        resp = requests.post(self.api_url, headers=self.headers, json=payload, timeout=self.timeout)
+        resp.raise_for_status()
+        data = resp.json()
+        return data["choices"][0]["message"]["content"]
+
+    def ask(self, prompt: str, **kwargs) -> str:
+        return self.chat(
+            [{"role": "system", "content": kwargs.pop("system", "You are a helpful judge.")},
+             {"role": "user", "content": prompt}],
+            **kwargs,
+        )
+
+def gpt_key_set() -> bool:
+    return bool(os.environ.get("OPENAI_API_KEY"))
+
+def _normalize_model_tag(model_name: str) -> str:
+    """用于结果文件名的 tag，尽量与现有命名风格保持一致。"""
+    mapping = {
+        "chatgpt-0125": "openai",
+        "gpt-4-0125": "gpt4",
+        "gpt-4-turbo": "gpt4-turbo",
+        "gpt-4o": "gpt4o",
+        "gpt-4o-mini": "gpt4omini",
+        "gpt-4.1": "gpt41",
+        "gpt-4.1-mini": "gpt41mini",
+    }
+    if model_name in mapping: return mapping[model_name]
+    # 兜底：去掉特殊字符
+    return re.sub(r"[^a-zA-Z0-9]+", "_", str(model_name)).lower()
+
+def get_model_and_tag(judge_kwargs: dict):
+    """
+    统一拿到 (model_obj_or_None, name_tag)。
+    - model 为 'exact_matching' 或空：返回 (None, 'exact_matching')
+    - 否则：优先 build_judge；不行→SimpleChatJudge(走代理)
+    """
+    want = judge_kwargs.get("model", "exact_matching")
+    if want in (None, "", "exact_matching"):
+        return None, "exact_matching"
+
+    api_key = os.environ.get("OPENAI_API_KEY", "")
+    api_url = os.environ.get("OPENAI_API_BASE", None)
+
+    # 先尝试原 build_judge（若项目有）
+    model_obj = None
+    try:
+        from .utils import build_judge, DEBUG_MESSAGE  # 若本文件已在相对路径下，保持不变
+        _maybe = build_judge(**judge_kwargs)
+        if hasattr(_maybe, "working") and _maybe.working():
+            model_obj = _maybe
+        else:
+            # 回退到代理
+            model_obj = SimpleChatJudge(model=want, api_url=api_url, api_key=api_key)
+            if not model_obj.working():
+                model_obj = None
+                warnings.warn('Fallback SimpleChatJudge not working; using exact matching.')
+    except Exception:
+        # build_judge 不可用/失败 → 回退到代理
+        model_obj = SimpleChatJudge(model=want, api_url=api_url, api_key=api_key)
+        if not model_obj.working():
+            model_obj = None
+            warnings.warn('Fallback SimpleChatJudge not working; using exact matching.')
+
+    return model_obj, _normalize_model_tag(want)
+
 MMMB_URLS = {
     'MMMB_ar': 'https://huggingface.co/datasets/AIDC-AI/Parrot-dataset/resolve/main/mmmb/mmmb_ar.tsv',
     'MMMB_cn': 'https://huggingface.co/datasets/AIDC-AI/Parrot-dataset/resolve/main/mmmb/mmmb_cn.tsv',

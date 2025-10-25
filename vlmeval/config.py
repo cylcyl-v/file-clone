@@ -1585,8 +1585,8 @@ for group in internvl_groups:
     internvl_series.update(group)
 
 bagel = {
-    'Bagel-7B':partial(Bagel_eval, model_path='/pfs/lichenyi/workspace/BAGEL/models/BAGEL-7B-MoT'),
-    'Bagel-7B-gen':partial(Bagel_gen_eval, model_path='/pfs/lichenyi/workspace/BAGEL/models/BAGEL-7B-MoT'),
+    'Bagel-7B':partial(Bagel_eval, model_path='/pfs/lichenyi/BAGEL/models/BAGEL-7B-MoT'),
+    'Bagel-7B-gen':partial(Bagel_gen_eval, model_path='/pfs/lichenyi/BAGEL/models/BAGEL-7B-MoT'),
     'Jigsaw-3500':partial(Bagel_gen_eval, model_path='/pfs/lichenyi/workspace/jigsaw/Bagel/results/jigsaw-diff-2/0003500'),
     }
 

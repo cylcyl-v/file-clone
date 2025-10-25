@@ -74,7 +74,7 @@ echo "Step 1/2: Evaluating detections ..."
   --master_port="${PORT2}" \
   "${REPO_ROOT}/vlmeval/tasks/geneval/geneval_eval.py" \
   "${OUTROOT}/generation" \
-  --outfile "${OUTROOT}/results.jsonl" \
+  --outfile "${OUTROOT}/results.jsonl"  \
   --model-config "${MMDET_CFG}"
 
 # ===== Step 2: calculate metrics =====
